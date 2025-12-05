@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Inward & Outward Register</title>
+<style>
+  body { font-family: 'Segoe UI', sans-serif; margin: 0; padding: 20px; background: linear-gradient(135deg, #e3f2fd, #fff); transition: 0.3s; }
+  body.dark { background: #111; color: #eee; }
+  .header { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; background: #1565c0; color: white; border-radius: 10px; margin-bottom: 30px; }
+  .header.dark { background: #000; }
+  button, input { border-radius: 8px; }
+  .toggle-btn { padding: 10px 20px; background: white; color: #1565c0; border: none; cursor: pointer; border-radius: 8px; }
+  .toggle-btn.dark { background: #222; color: white; }
+  form { background: #ffffffcc; padding: 20px; border-radius: 15px; max-width: 600px; box-shadow: 0 3px 10px rgba(0,0,0,0.1); margin-bottom: 30px; backdrop-filter: blur(6px); }
+  body.dark form { background: #222d; color: white; }
+  input { padding: 12px; width: 100%; margin: 8px 0; border: 1px solid #bbb; }
+  table { width: 100%; background: white; border-collapse: collapse; border-radius: 10px; overflow: hidden; box-shadow: 0 3px 10px rgba(0,0,0,0.2); }
+  body.dark table { background: #222; color: white; }
+  th { background: #1565c0; color: white; padding: 12px; }
+  td { padding: 10px; }
+  tr:nth-child(even) { background: #f4f8ff; }
+  body.dark tr:nth-child(even) { background: #333; }
+  .btn { padding: 12px; background: #0d47a1; color: white; border: none; cursor: pointer; margin-top: 10px; width: 100%; }
+  .filter-box { margin-bottom: 20px; }
+  .filter-box input { padding: 12px; width: 100%; border-radius: 8px; }
+  .login-box { background: #ffffffdd; padding: 20px; max-width: 400px; border-radius: 10px; margin: auto; margin-top: 40px; display: none; }
+  #chartContainer { max-width: 800px; margin: 40px auto; background: #fff; padding: 20px; border-radius: 15px; box-shadow: 0 3px 10px rgba(0,0,0,0.2); }
+</style>
+</head>
+<body>
+<div class="header" id="headerBar">
+  <h2>📦 Inward & Outward Register</h2>
+  <button class="toggle-btn" id="themeToggle">Dark Mode</button>
+</div>
+<div class="login-box" id="loginBox">
+  <h3>Login</h3>
+  <input id="username" placeholder="Username" />
+  <input id="password" placeholder="Password" type="password" />
+  <button class="btn" onclick="login()">Login</button>
+</div>
+<div id="mainContent" style="display:none;">
+<div class="filter-box">
+  <input type="text" id="search" placeholder="Search entries..." onkeyup="filterTables()" />
+</div>
+<h2>Inward Entry</h2>
+<form id="inwardForm">
+  <input type="date" id="inwardDate" required />
+  <input type="text" id="inwardCompany" placeholder="Received from Company" required />
+  <input type="text" id="inwardItem" placeholder="Item Name" required />
+  <input type="number" id="inwardQty" placeholder="Quantity" required />
+  <input type="text" id="inwardPerson" placeholder="Received By" required />
+  <button class="btn">Add</button>
+</form>
+<table id="inwardTable">
+  <tr><th>Date</th><th>Company</th><th>Item</th><th>Qty</th><th>Person</th><th>Edit</th><th>Delete</th></tr>
+</table>
+<h2>Outward Entry</h2>
+<form id="outwardForm">
+  <input type="date" id="outwardDate" required />
+  <input type="text" id="outwardCompany" placeholder="Delivered To" required />
+  <input type="text" id="outwardItem" placeholder="Item Name" required />
+  <input type="number" id="outwardQty" placeholder="Quantity" required />
+  <input type="text" id="outwardPerson" placeholder="Taken By" required />
+  <button class="btn">Add</button>
+</form>
+<table id="outwardTable">
+  <tr><th>Date</th><th>Company</th><th>Item</th><th>Qty</th><th>Person</th><th>Edit</th><th>Delete</th></tr>
+</table>
+<button class="btn" onclick="exportExcel()">Export to Excel</button>
+<button class="btn" onclick="exportPDF()">Export to PDF</button>
+<div id="chartContainer">
+  <canvas id="quantityChart"></canvas>
+</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const themeToggle = document.getElementById('themeToggle');
+const body = document.body;
+const header = document.getElementById('headerBar');
+themeToggle.onclick = () => { body.classList.toggle('dark'); header.classList.toggle('dark'); };
+function login() { document.getElementById('loginBox').style.display = 'none'; document.getElementById('mainContent').style.display = 'block'; }
+document.getElementById('inwardForm').onsubmit = function(e) { e.preventDefault(); addRow('inwardTable',['inwardDate','inwardCompany','inwardItem','inwardQty','inwardPerson'],'Inward'); };
+document.getElementById('outwardForm').onsubmit = function(e) { e.preventDefault(); addRow('outwardTable',['outwardDate','outwardCompany','outwardItem','outwardQty','outwardPerson'],'Outward'); };
+function addRow(tableId, fields, sheetName) {
+  let table = document.getElementById(tableId);
+  let row = table.insertRow();
+  let rowData = [];
+  fields.forEach(f => { let val = document.getElementById(f).value; row.insertCell().innerText = val; rowData.push(val); });
+  let edit = row.insertCell(); edit.innerHTML = '<button onclick="editRow(this)">Edit</button>';
+  let del = row.insertCell(); del.innerHTML = '<button onclick="deleteRow(this)">Delete</button>';
+  fields.forEach(f => document.getElementById(f).value = '');
+  sendToGoogleSheets(sheetName, rowData);
+  updateChart();
+}
+function deleteRow(btn) { btn.parentElement.parentElement.remove(); updateChart(); }
+function editRow(btn) { let row = btn.parentElement.parentElement; for (let i=0;i<5;i++){ let newVal=prompt("Edit value", row.cells[i].innerText); if(newVal!==null) row.cells[i].innerText=newVal; } updateChart(); }
+function filterTables(){ let val=document.getElementById('search').value.toLowerCase(); ['inwardTable','outwardTable'].forEach(id=>{ let rows=document.getElementById(id).rows; for(let i=1;i<rows.length;i++){ rows[i].style.display=rows[i].innerText.toLowerCase().includes(val)?'':'none'; } }); }
+function exportExcel(){ let wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.table_to_sheet(document.getElementById('inwardTable')),'Inward'); XLSX.utils.book_append_sheet(wb,XLSX.utils.table_to_sheet(document.getElementById('outwardTable')),'Outward'); XLSX.writeFile(wb,'Register.xlsx'); }
+function exportPDF(){ const { jsPDF } = window.jspdf; const pdf = new jsPDF(); pdf.text("Inward & Outward Register",10,10); pdf.save("Register.pdf"); }
+async function sendToGoogleSheets(sheet, row){ const url='https://script.google.com/macros/s/AKfycbxr-Tx0b8d3s38M3IDODN-raRiU3RazxBTOiifeBv6c95mh9TF-JUsuSFGJypuXZtnO/exec'; await fetch(url,{ method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body:JSON.stringify({sheet:sheet,row:row}) }); }
+
+// CHART.JS LIVE CHART
+const ctx = document.getElementById('quantityChart').getContext('2d');
+let quantityChart = new Chart(ctx, {
+  type: 'bar',
+  data: { labels: ['Inward','Outward'], datasets: [{ label: 'Total Quantity', data: [0,0], backgroundColor: ['#1565c0','#ff5722'] }]},
+  options: { responsive: true, scales: { y: { beginAtZero: true } } }
+});
+function updateChart(){
+  let inwardQty=0, outwardQty=0;
+  for(let i=1;i<document.getElementById('inwardTable').rows.length;i++){ inwardQty+=Number(document.getElementById('inwardTable').rows[i].cells[3].innerText) || 0; }
+  for(let i=1;i<document.getElementById('outwardTable').rows.length;i++){ outwardQty+=Number(document.getElementById('outwardTable').rows[i].cells[3].innerText) || 0; }
+  quantityChart.data.datasets[0].data=[inwardQty,outwardQty];
+  quantityChart.update();
+}
+</script>
+</body>
+</html>
